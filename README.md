@@ -1,49 +1,57 @@
 # Flye
 
-`flye` packages the upstream Flye long-read assembler for TAFFISH.
+Flye assembles genomes and metagenomes from PacBio or Oxford Nanopore long reads.
 
-Package identity:
+> If you use TAFFISH in your research, please [cite the TAFFISH paper](https://doi.org/10.1093/bioinformatics/btag825).
 
-- name: `flye`
-- command: `taf-flye`
-- kind: `tool`
-- version: `2.9.7-r1`
-- license: Apache-2.0 (TAFFISH packaging); BSD-3-Clause (Flye)
-- upstream: [mikolmogorov/Flye](https://github.com/mikolmogorov/Flye)
+**TAFFISH Tool** · `flye` · `2.9.7-r1` · [Upstream](https://github.com/mikolmogorov/Flye) · [TAFFISH Hub](https://taffish.github.io/en/apps/flye/2.9.7-r1/)
 
-## What This App Packages
+**[Installation](#installation) · [Data and Databases](#data-and-databases) · [Quick Start](#quick-start) · [Usage](#usage) · [Inputs and Outputs](#inputs-and-outputs) · [Technical Details](#technical-details) · [Citation](#license-and-citation)**
 
-The official [Flye 2.9.7 release](https://github.com/mikolmogorov/Flye/releases/tag/2.9.7),
-built from source. The default command is `flye`; the wrapper does not replace
-its assembly or polishing algorithms. Upstream identifies this release as a
-performance update without logical changes. This is not a packaging benchmark
-or a promise of bit-identical assemblies: upstream notes inherent nondeterminism.
+## Installation
 
-## Scope
+New to TAFFISH? [Install TAFFISH](https://github.com/taffish/taffish-docs/blob/main/en/quick-start.en.md#install-taffish) and prepare a supported container backend first.
 
-This app supports isolate and metaFlye assembly, upstream polishing, graph output,
-and checkpoint-based restart. It runs without a reference database or an online
-service. It does not include read QC, independent annotation/binning/phasing tools,
-a graph GUI, or a web server.
+Container platforms: `linux/amd64`, `linux/arm64`.
 
-Flye writes GFA/GV files; [AGB](https://github.com/almiheenko/AGB) and
-[Bandage](https://github.com/rrwick/Bandage) are independent downstream viewers.
-The assembler does not invoke them. Use a separately installed viewer or
-TAFFISH app after assembly; this image does not open ports or supply a browser UI.
+```sh
+taf update
+taf install flye 2.9.7-r1
+```
 
-## Container Contents
+## Data and Databases
 
-- `flye`: assembly/polishing CLI and Python package, built-in configuration,
-  scoring matrices, and the upstream small test dataset.
-- `flye-modules`, `flye-minimap2`, `flye-samtools`: bundled helpers used by Flye;
-  these are upstream's versions, not replacements for current standalone tools.
-- Python 3.11, Bash, gzip, CA certificates and runtime libraries.
-- Upstream documentation/licenses at `/opt/flye/share/doc/flye`; bundled third-party
-  notices below its `third-party/` directory.
+<details>
+<summary>Resources, Databases, and Platform</summary>
+
+Linux amd64 and arm64 CPU images are declared; no GPU is used. Configuration,
+scoring matrices and the upstream test fixture are small, immutable package
+resources tied to Flye 2.9.7. No external database/model/catalog or installer is
+needed; project reads and an optional polish target are explicit user inputs.
+Normal assembly does not download anything. Large examples linked in upstream
+documentation are optional and are not fetched by this image.
+
+Input directories may be shared read-only between users. Their owner supplies
+them once, with directory traversal and file-read permissions for each user;
+each user runs in a separate writable working/output directory. The wrapper
+does not chmod, chown, register, copy or delete shared inputs. No auto-discovery
+environment variables or silently selected resource versions are added.
+
+</details>
+
+## Quick Start
+
+Use PacBio HiFi reads in `reads.fastq.gz` and a new `assembly/` path under an existing writable directory. Avoid spaces throughout both paths.
+
+```sh
+taf-flye-v2.9.7-r1 --pacbio-hifi reads.fastq.gz -o assembly -t 8
+```
+
+Check `assembly/assembly.fasta` for the assembled contigs and `assembly/assembly_info.txt` for their statistics.
 
 ## Usage
 
-Install the version when it is published:
+Install the exact release:
 
 ```sh
 taf install flye 2.9.7-r1
@@ -77,65 +85,14 @@ Run only the upstream polisher:
 taf-flye --pacbio-hifi reads.fastq.gz --polish-target draft.fasta -o polished -t 8
 ```
 
-## Command Mode
+### Command Mode
 
 Non-option-leading commands select an executable in the same image:
 `taf-flye flye --help`, `taf-flye flye-minimap2 --version`, or
 `taf-flye flye-samtools --version`. Wrapper `--help`/`--version` describe the
 TAFFISH package; `-- --help`/`-- --version` reach Flye.
 
-## Inputs
-
-FASTA/FASTQ reads may be gzip-compressed; multiple files of the same read type are
-allowed. Do not mix read types. Select `--pacbio-raw`, `--pacbio-corr`,
-`--pacbio-hifi`, `--nano-raw`, `--nano-corr`, or `--nano-hq` according to the
-upstream manual and your data. `--meta` changes the coverage model.
-
-Flye rejects spaces in the absolute path of a read file, including any parent
-directory. Its internal samtools calls also fail when the output path contains
-spaces. Both are upstream restrictions, not repaired by quoting. Use space-free
-read/output paths and working directory, or explicitly mount a read directory at
-`/reads:ro` as below. A symlink/explicit mount must remain valid and readable
-throughout the run; this app does not search for or download missing input files.
-
-The wrapper joins forwarded arguments into shell text. Use simple filenames
-without quote characters, commas or shell metacharacters; do not pass arbitrary
-untrusted strings. Shell quoting alone does not make a path with spaces safe for
-Flye. The explicit-mount example below handles host directory spaces without
-exposing those spaces to Flye's input/output paths.
-
-## Output Notes
-
-`-o DIR` must have an existing writable parent. Main products are
-`assembly.fasta`, `assembly_graph.gfa`/`assembly_graph.gv`, and
-`assembly_info.txt`; `flye.log`, `params.json` and stage directories enable
-diagnosis and restart. GFA edges are not necessarily the same sequences as
-extended final contigs. Standalone polishing writes `polished_1.fasta` and
-associated statistics for one iteration.
-
-Do not start an unrelated fresh run in an existing output directory: upstream
-can overwrite files. Use `--stop-after assembly` to stop at a checkpoint and
-`--resume` with the same inputs/output to continue. Completed-run resume is not
-transactional idempotency; Flye may rerun its final stage. Missing or damaged
-intermediates can require restarting in a new output directory. Preserve the
-old directory until the new results have been checked.
-
-## Resources, Databases, and Platform
-
-Linux amd64 and arm64 CPU images are declared; no GPU is used. Configuration,
-scoring matrices and the upstream test fixture are small, immutable package
-resources tied to Flye 2.9.7. No external database/model/catalog or installer is
-needed; project reads and an optional polish target are explicit user inputs.
-Normal assembly does not download anything. Large examples linked in upstream
-documentation are optional and are not fetched by this image.
-
-Input directories may be shared read-only between users. Their owner supplies
-them once, with directory traversal and file-read permissions for each user;
-each user runs in a separate writable working/output directory. The wrapper
-does not chmod, chown, register, copy or delete shared inputs. No auto-discovery
-environment variables or silently selected resource versions are added.
-
-## Backend Usage and Capability Matrix
+### Backend Usage and Capability Matrix
 
 Ordinary assembly uses the same `taf-flye` arguments on all three backends.
 The wrapper encodes the calling UID/GID for Docker and Podman (keep-id user
@@ -168,7 +125,113 @@ TAFFISH_CONTAINER_BACKEND=podman TAFFISH_PODMAN_RUN_ARGS="--volume /data/reads:/
 TAFFISH_CONTAINER_BACKEND=apptainer TAFFISH_APPTAINER_RUN_ARGS="--bind /data/reads:/reads:ro --bind '/data/run with spaces:/results'" taf-flye --pacbio-hifi /reads/sample.fastq.gz -o /results/assembly -t 8
 ```
 
-## Build and Reproducibility
+### TAFFISH help
+
+```sh
+taf-flye-v2.9.7-r1 --help
+```
+
+See [this release on TAFFISH Hub](https://taffish.github.io/en/apps/flye/2.9.7-r1/) for the original help and, where available, structured guides, parameters and command previews.
+
+## Inputs and Outputs
+
+### Inputs
+
+FASTA/FASTQ reads may be gzip-compressed; multiple files of the same read type are
+allowed. Do not mix read types. Select `--pacbio-raw`, `--pacbio-corr`,
+`--pacbio-hifi`, `--nano-raw`, `--nano-corr`, or `--nano-hq` according to the
+upstream manual and your data. `--meta` changes the coverage model.
+
+Flye rejects spaces in the absolute path of a read file, including any parent
+directory. Its internal samtools calls also fail when the output path contains
+spaces. Both are upstream restrictions, not repaired by quoting. Use space-free
+read/output paths and working directory, or explicitly mount a read directory at
+`/reads:ro` as below. A symlink/explicit mount must remain valid and readable
+throughout the run; this app does not search for or download missing input files.
+
+The wrapper joins forwarded arguments into shell text. Use simple filenames
+without quote characters, commas or shell metacharacters; do not pass arbitrary
+untrusted strings. Shell quoting alone does not make a path with spaces safe for
+Flye. The explicit-mount example below handles host directory spaces without
+exposing those spaces to Flye's input/output paths.
+
+### Output Notes
+
+`-o DIR` must have an existing writable parent. Main products are
+`assembly.fasta`, `assembly_graph.gfa`/`assembly_graph.gv`, and
+`assembly_info.txt`; `flye.log`, `params.json` and stage directories enable
+diagnosis and restart. GFA edges are not necessarily the same sequences as
+extended final contigs. Standalone polishing writes `polished_1.fasta` and
+associated statistics for one iteration.
+
+Do not start an unrelated fresh run in an existing output directory: upstream
+can overwrite files. Use `--stop-after assembly` to stop at a checkpoint and
+`--resume` with the same inputs/output to continue. Completed-run resume is not
+transactional idempotency; Flye may rerun its final stage. Missing or damaged
+intermediates can require restarting in a new output directory. Preserve the
+old directory until the new results have been checked.
+
+## Technical Details
+
+Release: [v2.9.7-r1](https://github.com/taffish/flye/tree/v2.9.7-r1) · [Package manifest](https://github.com/taffish/flye/blob/c1ec5693ee096cd0f24209ec711bfb7033e799e7/taffish.toml) · Image: `ghcr.io/taffish/flye:2.9.7-r1`
+
+<details>
+<summary>Package overview</summary>
+
+`flye` packages the upstream Flye long-read assembler for TAFFISH.
+
+Package identity:
+
+- name: `flye`
+- command: `taf-flye`
+- kind: `tool`
+- version: `2.9.7-r1`
+- license: Apache-2.0 (TAFFISH packaging); BSD-3-Clause (Flye)
+- upstream: [mikolmogorov/Flye](https://github.com/mikolmogorov/Flye)
+
+</details>
+
+<details>
+<summary>What This App Packages</summary>
+
+The official [Flye 2.9.7 release](https://github.com/mikolmogorov/Flye/releases/tag/2.9.7),
+built from source. The default command is `flye`; the wrapper does not replace
+its assembly or polishing algorithms. Upstream identifies this release as a
+performance update without logical changes. This is not a packaging benchmark
+or a promise of bit-identical assemblies: upstream notes inherent nondeterminism.
+
+</details>
+
+<details>
+<summary>Scope</summary>
+
+This app supports isolate and metaFlye assembly, upstream polishing, graph output,
+and checkpoint-based restart. It runs without a reference database or an online
+service. It does not include read QC, independent annotation/binning/phasing tools,
+a graph GUI, or a web server.
+
+Flye writes GFA/GV files; [AGB](https://github.com/almiheenko/AGB) and
+[Bandage](https://github.com/rrwick/Bandage) are independent downstream viewers.
+The assembler does not invoke them. Use a separately installed viewer or
+TAFFISH app after assembly; this image does not open ports or supply a browser UI.
+
+</details>
+
+<details>
+<summary>Container Contents</summary>
+
+- `flye`: assembly/polishing CLI and Python package, built-in configuration,
+  scoring matrices, and the upstream small test dataset.
+- `flye-modules`, `flye-minimap2`, `flye-samtools`: bundled helpers used by Flye;
+  these are upstream's versions, not replacements for current standalone tools.
+- Python 3.11, Bash, gzip, CA certificates and runtime libraries.
+- Upstream documentation/licenses at `/opt/flye/share/doc/flye`; bundled third-party
+  notices below its `third-party/` directory.
+
+</details>
+
+<details>
+<summary>Build and Reproducibility</summary>
 
 Official tag `2.9.7`, commit
 `f52d39b967441e4b6572d94878b84505f17edb90`; source tar SHA256:
@@ -188,12 +251,35 @@ require review and revalidation rather than disabling checksums. Build tools and
 download caches stay outside the final image. The Action is copied unchanged
 from a fresh TAFFISH template; it builds the two native architectures separately.
 
-## Boundaries
+</details>
+
+<details>
+<summary>Boundaries</summary>
 
 Assembly memory/disk use depends strongly on data size and coverage; choose
 threads conservatively. `--asm-coverage` requires `--genome-size`. The package
 does not claim a speedup, clinical suitability, species-specific accuracy or
 production-dataset equivalence. HapDup/strainy and graph viewers remain separate.
+
+</details>
+
+<details>
+<summary>Testing</summary>
+
+Build-time gates cover exact version/status, imports, help, helper executables,
+shared libraries and bundled files. Full assembly is intentionally a runtime
+gate, not a heavy ARM64 Dockerfile assertion.
+
+Release verification uses the fixed upstream toy fixture, detached fresh
+containers, no network, read-only-root ordinary users and real generated
+wrappers. It checks output structure rather than nondeterministic assembly
+byte equality. Native platform/backend results, artifact identities, resume,
+shared-input integrity, negative cases, permissions and cleanup are recorded in
+the maintainer release evidence. No production data or external database is
+downloaded for these checks; they are packaging verification, not scientific
+validation.
+
+</details>
 
 ## Troubleshooting
 
@@ -210,22 +296,11 @@ production-dataset equivalence. HapDup/strainy and graph viewers remain separate
   and threads; do not treat partial output as a finished assembly.
 - “command not found” in a viewer: AGB/Bandage are independent installations.
 
-## Testing
-
-Build-time gates cover exact version/status, imports, help, helper executables,
-shared libraries and bundled files. Full assembly is intentionally a runtime
-gate, not a heavy ARM64 Dockerfile assertion.
-
-Release verification uses the fixed upstream toy fixture, detached fresh
-containers, no network, read-only-root ordinary users and real generated
-wrappers. It checks output structure rather than nondeterministic assembly
-byte equality. Native platform/backend results, artifact identities, resume,
-shared-input integrity, negative cases, permissions and cleanup are recorded in
-the maintainer release evidence. No production data or external database is
-downloaded for these checks; they are packaging verification, not scientific
-validation.
-
 ## License and Citation
+
+TAFFISH packaging: `Apache-2.0`.
+
+Upstream license information: BSD-3-Clause.
 
 TAFFISH packaging: Apache-2.0. Flye: BSD-3-Clause. Bundled components retain their
 own license notices in the image; see `third-party/` under the upstream docs.
@@ -233,3 +308,7 @@ own license notices in the image; see `third-party/` under the upstream docs.
 - Kolmogorov et al. (2019), [Assembly of long, error-prone reads using repeat graphs](https://doi.org/10.1038/s41587-019-0072-8).
 - Kolmogorov et al. (2020), [metaFlye: scalable long-read metagenome assembly using repeat graphs](https://doi.org/10.1038/s41592-020-00971-x).
 - [Versioned upstream manual](https://github.com/mikolmogorov/Flye/blob/2.9.7/docs/USAGE.md).
+
+### Citing TAFFISH
+
+Han K et al. [TAFFISH: shell-native command-level reproducibility for bioinformatics](https://doi.org/10.1093/bioinformatics/btag825). *Bioinformatics*. 2026;42(12):btag825.
