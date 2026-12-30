@@ -8,6 +8,10 @@ Flye assembles genomes and metagenomes from PacBio or Oxford Nanopore long reads
 
 **[Installation](#installation) · [Data and Databases](#data-and-databases) · [Quick Start](#quick-start) · [Usage](#usage) · [Inputs and Outputs](#inputs-and-outputs) · [Technical Details](#technical-details) · [Citation](#license-and-citation)**
 
+## What's Included
+
+**Flye 2.9.7** provides `flye` for long-read assembly. It uses the bundled helpers `flye-modules`, `flye-minimap2` and `flye-samtools`. Use paths without spaces and a fresh output directory to avoid overwriting earlier results.
+
 ## Installation
 
 New to TAFFISH? [Install TAFFISH](https://github.com/taffish/taffish-docs/blob/main/en/quick-start.en.md#install-taffish) and prepare a supported container backend first.
