@@ -8,7 +8,7 @@ Flye is developed by the [Flye project](https://github.com/mikolmogorov/Flye). [
 
 **TAFFISH Tool** · `flye` · `2.9.7-r1`
 
-📖 **Documentation** — Find installation instructions and package help on [TAFFISH Hub](https://taffish.github.io/en/apps/flye/2.9.7-r1/).\
+📖 **Usage guide** — See how to install and use this version on [TAFFISH Hub](https://taffish.github.io/en/apps/flye/2.9.7-r1/).\
 📦 **Container images** — Available on [Docker Hub](https://hub.docker.com/r/taffish/flye) and [GHCR](https://github.com/taffish/flye/pkgs/container/flye).
 
 **[Installation](#installation) · [Data and Databases](#data-and-databases) · [Quick Start](#quick-start) · [Usage](#usage) · [Inputs and Outputs](#inputs-and-outputs) · [Technical Details](#technical-details) · [Citation](#license-and-citation)**
